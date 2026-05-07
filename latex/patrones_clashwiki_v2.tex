@@ -1,0 +1,793 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+
+% Colores para código
+\definecolor{codebg}{RGB}{245,245,245}
+\definecolor{codeframe}{RGB}{200,200,200}
+\definecolor{keyword}{RGB}{0,0,200}
+\definecolor{string}{RGB}{163,21,21}
+\definecolor{comment}{RGB}{0,128,0}
+\definecolor{annotation}{RGB}{100,100,100}
+
+% Estilo para código Java
+\lstdefinestyle{java}{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{keyword}\bfseries,
+    stringstyle=\color{string},
+    commentstyle=\color{comment}\itshape,
+    morecomment=[l]{//},
+    morecomment=[s]{/*}{*/},
+    showstringspaces=false,
+    breaklines=true,
+    tabsize=4,
+    language=Java,
+    morekeywords={@Service,@Repository,@RestController,@Component,
+                  @Bean,@Configuration,@CrossOrigin,@GetMapping,
+                  @PostMapping,@DeleteMapping,@PathVariable,@RequestBody,
+                  @Entity,@Table,@Column,@Id,@GeneratedValue,@PrePersist,
+                  @EnableWebSecurity,@Autowired,Optional,List,Map,String,
+                  Long,void,boolean,int,class,interface,extends,implements,
+                  return,new,this,public,private,protected,static,final,
+                  throws,try,catch,if,else,override},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=5pt
+}
+
+% Estilo para código Dart
+\lstdefinestyle{dart}{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\color{keyword}\bfseries,
+    stringstyle=\color{string},
+    commentstyle=\color{comment}\itshape,
+    showstringspaces=false,
+    breaklines=true,
+    tabsize=2,
+    language=Java,
+    morekeywords={class,extends,implements,override,Future,async,await,
+                  final,const,static,void,String,int,bool,List,Map,
+                  return,new,this,if,else,try,catch,throw,import,
+                  required,super,Widget,BuildContext,State,setState},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=5pt
+}
+
+% Encabezado y pie de página
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{ClashWiki - Patrones de Diseño}
+\lhead{\leftmark}
+\cfoot{\thepage}
+
+% Formato de títulos
+\titleformat{\section}{\large\bfseries\color{black}}{{\thesection}}{1em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries}{{\thesubsection}}{1em}{}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue
+}
+
+\begin{document}
+
+% ─── Portada ────────────────────────────────────────────────────────────
+\begin{titlepage}
+    \centering
+    \vspace*{2cm}
+    {\Huge\bfseries ClashWiki\par}
+    \vspace{0.5cm}
+    {\Large Patrones de Diseño en el Proyecto\par}
+    \vspace{2cm}
+    {\large Documentación técnica del sistema\par}
+    \vspace{1cm}
+    \rule{\linewidth}{0.5pt}
+    \vspace{1cm}
+    {\normalsize
+    Aquí explico los patrones de diseño que usé en ClashWiki, que es una app para
+    consultar cartas de Clash Royale con comentarios y reacciones. El backend está
+    en Spring Boot y el frontend en Flutter Web. Trato de explicar cada patrón con
+    mis propias palabras y muestro el código real donde lo apliqué.\par
+    }
+    \vspace{2cm}
+    \rule{\linewidth}{0.5pt}
+    \vfill
+    {\large 2026\par}
+\end{titlepage}
+
+% ─── Índice ──────────────────────────────────────────────────────────────
+\tableofcontents
+\newpage
+
+% ─── Introducción ────────────────────────────────────────────────────────
+\section{Introducción}
+
+Los patrones de diseño son soluciones que ya se han probado mil veces para problemas comunes
+en el desarrollo de software. Se dividen en tres grupos: los creacionales, que tienen que ver
+con cómo se crean los objetos; los estructurales, que hablan de cómo se organizan entre sí,
+y los de comportamiento, que definen cómo interactúan y se comunican.
+
+En este documento explico los patrones que usé en mi proyecto, ClashWiki, que es una app
+para consultar cartas del juego Clash Royale con comentarios y reacciones. El proyecto tiene:
+
+\begin{itemize}
+  \item \textbf{Backend:} API REST en Java con Spring Boot 3, Spring Security y JWT, conectada a PostgreSQL en Railway y desplegada en Render.
+  \item \textbf{Frontend:} Aplicación web en Flutter que consume la API y sube imágenes a Cloudinary.
+\end{itemize}
+
+Al principio no me ponía a pensar ``voy a aplicar el patrón X aquí'', sino que conforme
+fui desarrollando me di cuenta de que muchas cosas que hacía por lógica tenían un nombre
+y una razón de ser.
+
+\newpage
+
+% ─── PATRONES CREACIONALES ───────────────────────────────────────────────
+\section{Patrones Creacionales}
+
+Los patrones creacionales tienen que ver con la forma en que se crean los objetos.
+Puede parecer que eso es lo más simple del mundo (solo haces \texttt{new Objeto()} y listo),
+pero en proyectos más grandes eso puede volverse un problema si lo haces sin orden.
+
+\subsection{Singleton (a través de Spring Beans)}
+
+\textbf{¿Qué es?} La idea es que de una clase solo exista una única instancia en todo el programa.
+Imagínate que tienes una clase que maneja la conexión a la base de datos: no tiene sentido
+crear cien conexiones distintas, con una sola alcanza.
+
+\textbf{¿Cómo lo usé?} En Spring Boot, cuando anotas una clase con
+\texttt{@Service}, \texttt{@Repository} o \texttt{@Component}, el framework
+automáticamente la trata como Singleton. Solo crea una instancia y la reutiliza
+en todo el sistema. Yo no tuve que escribir código especial para esto, Spring lo hace solo.
+
+\textbf{Backend -- AuthService.java}
+\begin{lstlisting}[style=java, caption={AuthService como Singleton gestionado por Spring}]
+@Service
+public class AuthService {
+
+    private final UserRepository userRepo;
+    private final PasswordEncoder encoder;
+    private final JwtUtil jwtUtil;
+
+    // Spring inyecta estas dependencias automaticamente.
+    // Solo existe UNA instancia de AuthService en toda la app.
+    public AuthService(UserRepository userRepo,
+                       PasswordEncoder encoder,
+                       JwtUtil jwtUtil) {
+        this.userRepo = userRepo;
+        this.encoder = encoder;
+        this.jwtUtil = jwtUtil;
+    }
+
+    public AuthResponse register(RegisterRequest req) {
+        if (userRepo.existsByEmail(req.getEmail())) {
+            throw new RuntimeException("El correo ya esta registrado");
+        }
+        User user = new User();
+        user.setUsername(req.getUsername());
+        user.setEmail(req.getEmail());
+        user.setPassword(encoder.encode(req.getPassword()));
+        userRepo.save(user);
+        String token = jwtUtil.generateToken(user.getEmail());
+        return new AuthResponse(token, user.getUsername(), user.getEmail());
+    }
+}
+\end{lstlisting}
+
+\textbf{Backend -- JwtUtil.java}
+\begin{lstlisting}[style=java, caption={JwtUtil como Singleton -- una sola instancia para todo el sistema}]
+@Component
+public class JwtUtil {
+
+    @Value("${jwt.secret}")
+    private String secret;
+
+    @Value("${jwt.expiration}")
+    private long expiration;
+
+    // Este metodo siempre genera la clave a partir del mismo secret.
+    // Como es Singleton, no hay riesgo de inconsistencias.
+    private Key getKey() {
+        return Keys.hmacShaKeyFor(secret.getBytes());
+    }
+
+    public String generateToken(String email) {
+        return Jwts.builder()
+                .setSubject(email)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(
+                    System.currentTimeMillis() + expiration))
+                .signWith(getKey(), SignatureAlgorithm.HS256)
+                .compact();
+    }
+
+    public boolean isValid(String token) {
+        try {
+            Jwts.parserBuilder()
+                .setSigningKey(getKey())
+                .build()
+                .parseClaimsJws(token);
+            return true;
+        } catch (JwtException e) {
+            return false;
+        }
+    }
+}
+\end{lstlisting}
+
+\subsection{Factory Method (implícito en Spring Data JPA)}
+
+\textbf{¿Qué es?} Básicamente dice: en lugar de crear un objeto directamente, le delegas
+esa responsabilidad a un método o clase especial que decide qué tipo de objeto construir.
+
+\textbf{¿Cómo lo usé?} Cuando defino interfaces que extienden
+\texttt{JpaRepository}, Spring Data JPA genera automáticamente la implementación
+real de los métodos. Yo solo declaro qué quiero y Spring se encarga de fabricar
+el objeto funcional. No escribo ningún SQL, le doy el nombre al método y Spring lo interpreta.
+
+\textbf{Backend -- UserRepository.java}
+\begin{lstlisting}[style=java, caption={UserRepository -- Spring fabrica la implementacion automaticamente}]
+public interface UserRepository extends JpaRepository<User, Long> {
+
+    // Spring genera la implementacion de estos metodos
+    // basandose en el nombre. No escribimos ningun SQL.
+    Optional<User> findByEmail(String email);
+    boolean existsByEmail(String email);
+    boolean existsByUsername(String username);
+}
+\end{lstlisting}
+
+\textbf{Backend -- ReactionRepository.java}
+\begin{lstlisting}[style=java, caption={ReactionRepository con query personalizada}]
+public interface ReactionRepository extends JpaRepository<Reaction, Long> {
+
+    List<Reaction> findByCardId(Long cardId);
+
+    Optional<Reaction> findByCardIdAndUserIdAndType(
+        Long cardId, String userId, String type);
+
+    // Spring interpreta el nombre del metodo y genera el SQL solo
+    List<Reaction> findByCardIdAndUserId(Long cardId, String userId);
+
+    @Query("SELECT r.type AS type, COUNT(r) AS count " +
+           "FROM Reaction r WHERE r.cardId = :cardId " +
+           "GROUP BY r.type")
+    List<Map<String, Object>> countByCardIdGroupByType(
+        @Param("cardId") Long cardId);
+}
+\end{lstlisting}
+
+\newpage
+
+% ─── PATRONES ESTRUCTURALES ───────────────────────────────────────────────
+\section{Patrones Estructurales}
+
+Estos patrones se enfocan en cómo se relacionan y se organizan las clases entre sí.
+Sirven para que el código sea más flexible y fácil de mantener sin tener que cambiar
+todo cada vez que algo cambia.
+
+\subsection{Repository Pattern}
+
+\textbf{¿Qué es?} El Repository es el que más usé en todo el proyecto. La idea es poner
+una capa entre la lógica de la aplicación y el origen de los datos, que puede ser una
+base de datos, una API, lo que sea.
+
+\textbf{¿Por qué lo usé?} En Flutter tengo un \texttt{CardRepository} que es la única clase
+que sabe cómo hablar con el backend. Las pantallas no llaman directamente al servicio HTTP,
+sino que le piden al repositorio. Así, si en algún momento cambia la URL o la forma de
+obtener datos, solo tengo que modificar el repositorio y no tocar todas las pantallas.
+
+\textbf{Frontend -- card\_repository.dart}
+\begin{lstlisting}[style=dart, caption={CardRepository -- capa de acceso a datos en Flutter}]
+import '../services/card_service.dart';
+import '../models/comment.dart';
+import '../models/reaction.dart';
+
+class CardRepository {
+  final service = CardService();
+
+  // Las pantallas llaman al repository, no al service directamente.
+  // Si cambia la fuente de datos, solo cambia aqui.
+  Future<List> getCards() => service.getCards();
+  Future<void> addCard(Map data) => service.createCard(data);
+  Future<void> deleteCard(int id) => service.deleteCard(id);
+  Future<String> uploadImage(image) => service.uploadImage(image);
+
+  Future<List<CommentModel>> getComments(int cardId)
+      => service.getComments(cardId);
+
+  Future<CommentModel> createComment(
+      int cardId, String author, String content)
+      => service.createComment(cardId, author, content);
+
+  Future<void> deleteComment(int cardId, int commentId)
+      => service.deleteComment(cardId, commentId);
+
+  Future<List<ReactionCount>> getReactionCounts(int cardId)
+      => service.getReactionCounts(cardId);
+
+  Future<List<Map<String, dynamic>>> getAllReactions(int cardId)
+      => service.getAllReactions(cardId);
+
+  Future<String> toggleReaction(
+      int cardId, String userId, String type)
+      => service.toggleReaction(cardId, userId, type);
+}
+\end{lstlisting}
+
+\textbf{Backend -- CardRepository.java}
+\begin{lstlisting}[style=java, caption={CardRepository en Spring -- interfaz simple y limpia}]
+public interface CardRepository extends JpaRepository<Card, Long> {
+    // Heredamos todos los metodos CRUD de JpaRepository.
+    // Si necesitamos busquedas especiales, las agregamos aqui.
+}
+\end{lstlisting}
+
+\subsection{Facade Pattern (Service Layer)}
+
+\textbf{¿Qué es?} El Facade es básicamente crear una clase sencilla que oculte la
+complejidad interna. Desde afuera ves una interfaz simple, pero por dentro puede estar
+haciendo muchas cosas.
+
+\textbf{¿Cómo lo usé?} Mi \texttt{CardService} en el frontend funciona exactamente así.
+Las pantallas solo llaman métodos como \texttt{getCards()} sin preocuparse por los
+headers de autenticación, el token JWT, la serialización JSON o la subida a Cloudinary.
+Todo eso está escondido dentro del servicio. El código de las pantallas queda limpio
+y enfocado solo en mostrar información.
+
+\textbf{Frontend -- card\_service.dart}
+\begin{lstlisting}[style=dart, caption={CardService como Facade -- oculta HTTP, tokens y Cloudinary}]
+class CardService {
+  static const baseUrl =
+      "https://clashwiki-apii.onrender.com/api/cards";
+
+  // El Facade gestiona la autenticacion internamente.
+  // Las pantallas no necesitan saber como funcionan los headers.
+  Future<Map<String, String>> _headers() async {
+    final token = await AuthService.getToken();
+    return {
+      "Content-Type": "application/json",
+      "Authorization": "Bearer $token",
+    };
+  }
+
+  // Interfaz simple para las pantallas
+  Future<List> getCards() async {
+    final res = await http.get(
+        Uri.parse(baseUrl), headers: await _headers());
+    return jsonDecode(res.body);
+  }
+
+  // Oculta toda la complejidad de Cloudinary
+  Future<String> uploadImage(XFile image) async {
+    final uri = Uri.parse(
+        "https://api.cloudinary.com/v1_1/de3qtpvel/image/upload");
+    var request = http.MultipartRequest("POST", uri)
+      ..fields['upload_preset'] = 'clashwiki_upload';
+    final bytes = await image.readAsBytes();
+    request.files.add(http.MultipartFile.fromBytes(
+        'file', bytes, filename: image.name));
+    final res = await request.send();
+    final responseString = await res.stream.bytesToString();
+    final data = jsonDecode(responseString);
+    if (data['secure_url'] == null) {
+      throw Exception("Cloudinary error: $data");
+    }
+    return data['secure_url'];
+  }
+}
+\end{lstlisting}
+
+\subsection{Layered Architecture (Arquitectura en Capas)}
+
+\textbf{¿Qué es?} La arquitectura en capas organiza el sistema en niveles donde cada
+capa tiene una responsabilidad específica y solo se comunica con la capa de junto.
+
+\textbf{¿Cómo lo apliqué?} Tanto en el backend como en el frontend, dividí el código
+en capas bien definidas para que cada cosa tuviera su lugar:
+
+\begin{itemize}[leftmargin=2cm]
+  \item \textbf{Backend:} Controller $\rightarrow$ Service $\rightarrow$ Repository $\rightarrow$ Base de datos
+  \item \textbf{Frontend:} Screen $\rightarrow$ Repository $\rightarrow$ Service $\rightarrow$ API REST
+\end{itemize}
+
+\textbf{Backend -- CommentController.java}
+\begin{lstlisting}[style=java, caption={Controller -- solo recibe peticiones HTTP y delega al Service}]
+@CrossOrigin(origins = "*")
+@RestController
+@RequestMapping("/api/cards/{cardId}/comments")
+public class CommentController {
+
+    private final CommentService service;
+
+    public CommentController(CommentService service) {
+        this.service = service;
+    }
+
+    // El controller no sabe nada de base de datos.
+    // Solo recibe el request y llama al service.
+    @GetMapping
+    public List<Comment> getAll(@PathVariable Long cardId) {
+        return service.getByCard(cardId);
+    }
+
+    @PostMapping
+    public Comment create(@PathVariable Long cardId,
+                          @RequestBody Comment comment) {
+        comment.setCardId(cardId);
+        return service.save(comment);
+    }
+
+    @DeleteMapping("/{id}")
+    public void delete(@PathVariable Long cardId,
+                       @PathVariable Long id) {
+        service.delete(id);
+    }
+}
+\end{lstlisting}
+
+\textbf{Backend -- CommentService.java}
+\begin{lstlisting}[style=java, caption={Service -- contiene la logica de negocio}]
+@Service
+public class CommentService {
+
+    private final CommentRepository repo;
+
+    public CommentService(CommentRepository repo) {
+        this.repo = repo;
+    }
+
+    // El service tiene la logica. El controller no toca el repo.
+    public List<Comment> getByCard(Long cardId) {
+        return repo.findByCardIdOrderByCreatedAtDesc(cardId);
+    }
+
+    public Comment save(Comment comment) {
+        return repo.save(comment);
+    }
+
+    public void delete(Long id) {
+        repo.deleteById(id);
+    }
+}
+\end{lstlisting}
+
+\newpage
+
+% ─── PATRONES DE COMPORTAMIENTO ───────────────────────────────────────────
+\section{Patrones de Comportamiento}
+
+Estos patrones definen cómo se comunican y colaboran los objetos entre sí cuando el
+programa está corriendo. Me ayudaron a distribuir bien las responsabilidades sin que
+todo estuviera revuelto en una sola clase.
+
+\subsection{Strategy Pattern (implícito en Spring Security)}
+
+\textbf{¿Qué es?} El Strategy permite tener distintas formas de hacer algo y poder
+intercambiarlas sin tocar el resto del código. Defines el algoritmo aparte y lo conectas
+donde se necesita.
+
+\textbf{¿Cómo lo usé?} En Spring Security, el \texttt{JwtFilter} aplica una
+estrategia de autenticación basada en tokens JWT. Si en el futuro quisiera
+cambiar a OAuth o a sesiones, solo cambiaría esta clase sin tocar nada más del sistema.
+La ventaja es esa: el resto del código no sabe ni le importa cómo se autentica el usuario.
+
+\textbf{Backend -- JwtFilter.java}
+\begin{lstlisting}[style=java, caption={JwtFilter -- estrategia de autenticacion por token JWT}]
+@Component
+public class JwtFilter extends OncePerRequestFilter {
+
+    private final JwtUtil jwtUtil;
+
+    public JwtFilter(JwtUtil jwtUtil) {
+        this.jwtUtil = jwtUtil;
+    }
+
+    // Esta es la estrategia: validar el token en cada request.
+    // Si cambiaramos a OAuth, solo cambia este metodo.
+    @Override
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain chain)
+            throws ServletException, IOException {
+
+        String header = request.getHeader("Authorization");
+
+        if (header != null && header.startsWith("Bearer ")) {
+            String token = header.substring(7);
+            if (jwtUtil.isValid(token)) {
+                String email = jwtUtil.extractEmail(token);
+                var auth = new UsernamePasswordAuthenticationToken(
+                        email, null, List.of());
+                SecurityContextHolder.getContext()
+                                     .setAuthentication(auth);
+            }
+        }
+
+        chain.doFilter(request, response);
+    }
+}
+\end{lstlisting}
+
+\subsection{Template Method (toggle de reacciones)}
+
+\textbf{¿Qué es?} El Template Method define el esqueleto de un algoritmo en un método,
+y los datos que entran pueden variar. La estructura es fija pero los valores cambian
+dependiendo de quién lo llame.
+
+\textbf{¿Cómo lo usé?} En \texttt{ReactionService}, el método \texttt{toggle}
+siempre sigue el mismo flujo: buscar si ya existe la reacción, si existe la elimina,
+si no existe la crea. Ese flujo nunca cambia, pero los datos que entran sí: distinto
+usuario, distinto tipo de reacción, distinta carta. Lo vi natural para modelarlo así.
+
+\textbf{Backend -- ReactionService.java}
+\begin{lstlisting}[style=java, caption={Toggle de reacciones -- estructura fija con datos variables}]
+@Service
+public class ReactionService {
+
+    private final ReactionRepository repo;
+
+    public ReactionService(ReactionRepository repo) {
+        this.repo = repo;
+    }
+
+    // Algoritmo fijo: buscar -> eliminar o crear.
+    // Los datos que entran pueden ser cualquier combinacion.
+    public String toggle(Long cardId, String userId, String type) {
+        Optional<Reaction> existing =
+            repo.findByCardIdAndUserIdAndType(cardId, userId, type);
+
+        if (existing.isPresent()) {
+            repo.delete(existing.get());
+            return "removed";
+        } else {
+            Reaction reaction = new Reaction();
+            reaction.setCardId(cardId);
+            reaction.setUserId(userId);
+            reaction.setType(type);
+            repo.save(reaction);
+            return "added";
+        }
+    }
+
+    public List<String> getTypesByUser(Long cardId, String userId) {
+        return repo.findByCardIdAndUserId(cardId, userId)
+                .stream()
+                .map(Reaction::getType)
+                .collect(java.util.stream.Collectors.toList());
+    }
+}
+\end{lstlisting}
+
+\textbf{Frontend -- card\_detail\_screen.dart (fragmento)}
+\begin{lstlisting}[style=dart, caption={Toggle en el frontend -- mismo patron de comportamiento}]
+Future<void> _toggleReaction(String type) async {
+    // El flujo siempre es el mismo: toggle -> actualizar estado
+    // local -> refrescar contadores desde la API.
+    final action = await repo.toggleReaction(
+        widget.card['id'], currentUserId, type);
+
+    setState(() {
+      if (action == 'added') {
+        myReactions.add(type);
+      } else {
+        myReactions.remove(type);
+      }
+    });
+
+    final counts = await repo.getReactionCounts(widget.card['id']);
+    setState(() => reactionCounts = counts);
+}
+\end{lstlisting}
+
+\subsection{Observer (setState en Flutter)}
+
+\textbf{¿Qué es?} El Observer define una dependencia donde cuando un objeto cambia
+su estado, notifica automáticamente a todos los que dependen de él para que se actualicen.
+
+\textbf{¿Cómo lo usé?} En Flutter, \texttt{setState} es la implementación
+más básica de este patrón. Cuando llamo a \texttt{setState}, el widget sabe que
+hubo un cambio y se redibuja automáticamente con los datos nuevos. Sin \texttt{setState}
+tendría que refrescar la pantalla manualmente cada vez que algo cambia, lo cual sería
+un desastre.
+
+\textbf{Frontend -- home\_screen.dart}
+\begin{lstlisting}[style=dart, caption={setState como Observer -- notifica al widget para redibujar}]
+class _HomeScreenState extends State<HomeScreen> {
+  final repo = CardRepository();
+  List cards = [];
+  bool loading = true;
+  String username = '';
+
+  // Cada vez que cambian los datos, setState notifica
+  // al widget y este se redibuja con la informacion nueva.
+  void load() async {
+    setState(() => loading = true);
+    username = await AuthService.getUsername();
+    cards = await repo.getCards();
+    setState(() => loading = false);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    load(); // Carga inicial al montar el widget
+  }
+}
+\end{lstlisting}
+
+\newpage
+
+% ─── PRINCIPIOS SOLID ─────────────────────────────────────────────────────
+\section{Principios SOLID}
+
+Además de los patrones, también apliqué los principios SOLID, que son una guía para
+escribir código orientado a objetos que sea fácil de mantener y extender. No los apliqué
+de forma forzada, sino que al ir estructurando el proyecto me di cuenta de que los
+estaba siguiendo de manera natural.
+
+\subsection{Single Responsibility Principle (SRP)}
+
+Cada clase tiene una sola razón para cambiar. El modelo solo es modelo, el servicio
+solo tiene lógica de negocio, el controller solo maneja HTTP. Si mezclara todo en
+una sola clase, cada vez que cambiara algo tendría que modificar cosas que no tienen
+nada que ver.
+
+\textbf{Backend -- Comment.java}
+\begin{lstlisting}[style=java, caption={Comment.java -- solo responsabilidad de modelar datos}]
+@Entity
+@Table(name = "comments")
+public class Comment {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long cardId;
+
+    @Column(nullable = false)
+    private String author;
+
+    @Column(nullable = false, length = 1000)
+    private String content;
+
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    // Solo se encarga de representar un comentario.
+    // No tiene logica de negocio ni acceso a datos.
+    @PrePersist
+    protected void onCreate() {
+        this.createdAt = LocalDateTime.now();
+    }
+
+    // Getters y setters
+    public Long getId() { return id; }
+    public Long getCardId() { return cardId; }
+    public void setCardId(Long cardId) { this.cardId = cardId; }
+    public String getAuthor() { return author; }
+    public void setAuthor(String author) { this.author = author; }
+    public String getContent() { return content; }
+    public void setContent(String content) { this.content = content; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+}
+\end{lstlisting}
+
+\subsection{Dependency Inversion Principle (DIP)}
+
+Las clases de alto nivel no dependen de clases de bajo nivel, sino de abstracciones.
+En Spring Boot esto se logra con inyección de dependencias por constructor: el controller
+no crea un \texttt{new AuthService()} directamente, sino que Spring le inyecta la
+instancia que ya existe. Así, si en algún momento cambiara la implementación del servicio,
+el controller no necesitaría modificarse.
+
+\textbf{Backend -- AuthController.java}
+\begin{lstlisting}[style=java, caption={AuthController -- depende de la abstraccion, no de la implementacion}]
+@CrossOrigin(origins = "*")
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    // Dependemos de AuthService (abstraccion),
+    // no creamos un new AuthService() directamente.
+    // Spring inyecta la implementacion correcta.
+    private final AuthService authService;
+
+    public AuthController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @PostMapping("/register")
+    public ResponseEntity<?> register(@RequestBody RegisterRequest req) {
+        try {
+            AuthResponse res = authService.register(req);
+            return ResponseEntity.ok(res);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest()
+                                 .body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
+        try {
+            AuthResponse res = authService.login(req);
+            return ResponseEntity.ok(res);
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest()
+                                 .body(Map.of("error", e.getMessage()));
+        }
+    }
+}
+\end{lstlisting}
+
+\newpage
+
+% ─── RESUMEN ─────────────────────────────────────────────────────────────
+\section{Resumen de Patrones Aplicados}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Patrón} & \textbf{Tipo} & \textbf{Dónde se aplica} \\
+\midrule
+Singleton & Creacional & Spring Beans (@Service, @Component) \\
+Factory Method & Creacional & Spring Data JPA repositories \\
+Repository & Estructural & CardRepository, UserRepository (backend) \\
+Repository & Estructural & CardRepository (frontend Flutter) \\
+Facade & Estructural & CardService (frontend) \\
+Layered Architecture & Estructural & Controller $\to$ Service $\to$ Repository \\
+Strategy & Comportamiento & JwtFilter (autenticación) \\
+Template Method & Comportamiento & ReactionService.toggle() \\
+Observer & Comportamiento & setState en Flutter \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{1cm}
+
+\section{Conclusiones}
+
+Al principio me parecía que los patrones de diseño eran muy difíciles de aplicar en
+proyectos reales, pero conforme fui entendiendo y practicando en clase, y al mismo tiempo
+aplicándolos en mi proyecto, me di cuenta de que los estaba usando sin saberlo, o que
+muchas cosas que hacía por intuición tenían un nombre y una razón de ser.
+
+Usar patrones en ClashWiki no fue algo que planeé desde el principio con una lista en mano.
+Fue surgiendo naturalmente al encontrarme con problemas reales: ¿cómo evito que las pantallas
+hablen directo con la API? Repository. ¿Cómo manejo la autenticación sin mezclarla con el
+negocio? Strategy con JwtFilter. ¿Cómo mantengo una sola instancia del servicio de JWT?
+Singleton a través de Spring.
+
+Lo más valioso fue que el código quedó mucho más fácil de entender para cualquiera que lo
+lea por primera vez. Si mañana quisiera cambiar la base de datos, agregar un nuevo tipo de
+reacción o cambiar el sistema de autenticación, sé exactamente dónde ir sin miedo a
+romper todo lo demás.
+
+No creo que haya que memorizar todos los patrones ni intentar usarlos todos en un mismo
+proyecto. La clave es entender el problema que resuelve cada uno y tenerlos en mente para
+cuando uno los necesite.
+
+\end{document}
+\end{parameter>
